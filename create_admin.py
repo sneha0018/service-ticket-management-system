@@ -1,3 +1,5 @@
+
+import os
 from app import create_app
 from app.extensions import db
 from app.models import User
@@ -7,7 +9,13 @@ app = create_app()
 
 with app.app_context():
 
-    email = "admin@datalogics.com"
+    email = os.getenv("ADMIN_EMAIL")
+    password = os.getenv("ADMIN_PASSWORD")
+
+    if not email or not password:
+        raise ValueError(
+            "ADMIN_EMAIL and ADMIN_PASSWORD must be set in .env"
+        )
 
     existing = User.query.filter_by(email=email).first()
 
@@ -18,7 +26,7 @@ with app.app_context():
         admin = User(
             name="System Admin",
             email=email,
-            password=generate_password_hash("Admin@123"),
+            password=generate_password_hash(password),
             role="admin"
         )
 
