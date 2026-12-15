@@ -114,45 +114,74 @@ def get_ticket(ticket_id):
 
 
 # UPDATE TICKET
+
+# UPDATE TICKET
 @tickets_bp.route("/<int:ticket_id>", methods=["PUT"])
 @jwt_required()
 def update_ticket(ticket_id):
 
-    user_id = int(get_jwt_identity())
     claims = get_jwt()
+
+    if claims.get("role") != "admin":
+        return jsonify({
+            "message": "Only admins can update tickets"
+        }), 403
 
     ticket = db.session.get(Ticket, ticket_id)
 
     if not ticket:
         return jsonify({"message": "Ticket not found"}), 404
 
-    if claims.get("role") != "admin":
-        return jsonify({"message": "Only admins can update tickets"}), 403
-
     data = request.get_json()
 
-    if not data:
-        return jsonify({"message": "Request body must be JSON"}), 400
+    if not isinstance(data, dict) or not data:
+        return jsonify({
+            "message": "Request body must be a non-empty JSON object"
+        }), 400
 
-    if "status" in data:
-        if data["status"] not in ["Open", "In Progress", "Closed"]:
-            return jsonify({"message": "Invalid status"}), 400
-        ticket.status = data["status"]
+    allowed_fields = ["subject", "description", "priority", "status"]
+
+    invalid_fields = set(data.keys()) - set(allowed_fields)
+
+    if invalid_fields:
+        return jsonify({
+            "message": "Invalid fields provided"
+        }), 400
+
+    if "subject" in data:
+        if not isinstance(data["subject"], str) or not data["subject"].strip():
+            return jsonify({
+                "message": "Subject cannot be empty"
+            }), 400
+        ticket.subject = data["subject"].strip()
+
+    if "description" in data:
+        if not isinstance(data["description"], str) or not data["description"].strip():
+            return jsonify({
+                "message": "Description cannot be empty"
+            }), 400
+        ticket.description = data["description"].strip()
 
     if "priority" in data:
         if data["priority"] not in ["Low", "Medium", "High"]:
             return jsonify({"message": "Invalid priority"}), 400
         ticket.priority = data["priority"]
 
+    if "status" in data:
+        if data["status"] not in ["Open", "In Progress", "Closed"]:
+            return jsonify({"message": "Invalid status"}), 400
+        ticket.status = data["status"]
+
     db.session.commit()
 
     return jsonify({
         "message": "Ticket updated successfully",
         "ticket_id": ticket.id,
+        "subject": ticket.subject,
+        "description": ticket.description,
         "status": ticket.status,
         "priority": ticket.priority
     }), 200
-
 
 # DELETE TICKET
 @tickets_bp.route("/<int:ticket_id>", methods=["DELETE"])
