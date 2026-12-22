@@ -56,33 +56,37 @@ def create_ticket():
 
 
 # GET ALL TICKETS
-@tickets_bp.route("", methods=["GET"])
+@tickets_bp.route("/", methods=["GET"])
 @jwt_required()
 def get_tickets():
 
-    user_id = int(get_jwt_identity())
-    claims = get_jwt()
+    page = request.args.get("page", 1, type=int)
+    limit = request.args.get("limit", 5, type=int)
 
-    if claims.get("role") == "admin":
-        tickets = Ticket.query.all()
-    else:
-        tickets = Ticket.query.filter_by(user_id=user_id).all()
+    if page < 1 or limit < 1 or limit > 100:
+        return jsonify({"error": "Invalid page or limit"}), 400
 
-    result = []
+    tickets = Ticket.query.paginate(
+        page=page,
+        per_page=limit,
+        error_out=False
+    )
 
-    for ticket in tickets:
-        result.append({
-            "id": ticket.id,
-            "customer_name": ticket.customer_name,
-            "email": ticket.email,
-            "subject": ticket.subject,
-            "description": ticket.description,
-            "priority": ticket.priority,
-            "status": ticket.status,
-            "created_at": ticket.created_at.isoformat()
-        })
-
-    return jsonify(result), 200
+    return jsonify({
+        "page": page,
+        "limit": limit,
+        "total_tickets": tickets.total,
+        "total_pages": tickets.pages,
+        "tickets": [
+            {
+                "id": ticket.id,
+                "subject": ticket.subject,
+                "priority": ticket.priority,
+                "status": ticket.status
+            }
+            for ticket in tickets.items
+        ]
+    }), 200
 
 
 # GET SINGLE TICKET
